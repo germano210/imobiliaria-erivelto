@@ -1207,15 +1207,22 @@
     if (pr.im.close) pr.im.close();
     return { im: g, w: dw, h: dh, lado: Math.max(dw, dh), medida: pr.medida, curva: pr.curva, avisos: pr.avisos, ampliada: true, lado_original: pr.lado };
   };
-  function perguntar(avisos, pequena) {
+  // 30/11 (Germano): numa pilha de fotos o aviso aparece UMA vez só, listando as fotos que podem ficar ruins
+  // (singular com 1 foto, plural com várias). Sem foto ruim na pilha, não aparece aviso nenhum.
+  function perguntar(ruins, total) {
     return new Promise(function (res) {
       css();
-      var ul = el('ul', { class: 'pt-fq' }, avisos.map(function (a) { return el('li', { texto: a }); }));
-      var outra = el('button', { type: 'button', class: 'pt-btn', texto: 'Escolher outra' });
+      var um = ruins.length === 1, resto = total - ruins.length;
+      var pequena = ruins.some(function (r) { return r.pequena; });
+      var ul = el('ul', { class: 'pt-fq' }, ruins.map(function (r) {
+        return el('li', { texto: (total > 1 ? r.nome + ': ' : '') + r.avisos.join(' ') });
+      }));
+      var outra = el('button', { type: 'button', class: 'pt-btn', texto: total > 1 ? (um ? 'Pular esta' : 'Pular estas') : 'Escolher outra' });
       var usar = el('button', { type: 'button', class: 'pt-btn pri', texto: 'Usar mesmo assim', id: 'pt-usar' });
       var tela = el('div', { class: 'pt-tela', id: 'pt-fq', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pt-fq-t' }, [el('div', { class: 'pt-cartao' }, [
-        el('h1', { class: 'pt-t', id: 'pt-fq-t', texto: 'Esta foto pode ficar ruim no site' }), ul,
-        pequena ? el('p', { class: 'pt-p', id: 'pt-orig', texto: 'Envie a original, sem passar pelo WhatsApp.' }) : el('p', { class: 'pt-p', texto: 'Se puder, tire de novo com luz do dia.' }),
+        el('h1', { class: 'pt-t', id: 'pt-fq-t', texto: um ? 'Esta foto pode ficar ruim no site' : 'Estas ' + ruins.length + ' fotos podem ficar ruins no site' }), ul,
+        pequena ? el('p', { class: 'pt-p', id: 'pt-orig', texto: um ? 'Envie a original, sem passar pelo WhatsApp.' : 'Envie as originais, sem passar pelo WhatsApp.' }) : el('p', { class: 'pt-p', texto: 'Se puder, tire de novo com luz do dia.' }),
+        resto > 0 ? el('p', { class: 'pt-p', texto: resto === 1 ? 'A outra foto é enviada normalmente.' : 'As outras ' + resto + ' fotos são enviadas normalmente.' }) : null,
         el('div', { class: 'pt-fqb' }, [outra, usar])].filter(Boolean))]);
       outra.onclick = function () { tela.remove(); res(false); };
       usar.onclick = function () { tela.remove(); res(true); };
@@ -1224,43 +1231,57 @@
   }
   function enviar(blob) { return req('POST', 'api/painel/fotos', blob); }
   function msgEnvio(r) { return r.status === 415 ? 'Esse arquivo não é uma foto válida.' : r.status === 413 ? 'A foto ficou grande demais.' : r.status === 401 ? 'A sessão terminou. Entre de novo.' : r.status === 429 ? 'Muitas fotos seguidas. Espere alguns minutos.' : 'Não consegui enviar a foto. Tente de novo.'; }
-  // R86e (John 24/11): várias fotos de uma vez. Cada uma passa pela mesma conferência e envio, uma depois da outra.
+  // R86e (John 24/11): várias fotos de uma vez. 30/11: 1º confere a pilha toda (e fecha cada imagem, para não pesar
+  // a memória), pergunta UMA vez sobre as ruins e só então envia, uma depois da outra.
   P.escolherFoto = function (cb) {
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true; inp.id = 'pt-foto';
     inp.onchange = function () {
       var arqs = [].slice.call(inp.files || []); inp.remove(); if (!arqs.length) return;
-      var n = arqs.length, i = 0;
-      function rot(t) { return n > 1 ? t + ' (' + (i + 1) + ' de ' + n + ')' : t; }
+      var n = arqs.length, i = 0, ruins = [], pular = {};
+      var GRANDE = 40 * 1024 * 1024;
+      function rot(t, k) { return n > 1 ? t + ' (' + (k + 1) + ' de ' + n + ')' : t; }
+      function conferir(k) {
+        if (k >= n) return Promise.resolve();
+        var arq = arqs[k];
+        if (arq.size > GRANDE) return conferir(k + 1); // o envio avisa
+        aviso(rot(n > 1 ? 'Conferindo as fotos…' : 'Conferindo a foto…', k));
+        return P.prepararFoto(arq).then(function (pr) {
+          if (pr.im.close) pr.im.close();
+          if (pr.avisos.length) ruins.push({ k: k, nome: arq.name || ('Foto ' + (k + 1)), avisos: pr.avisos, pequena: pr.lado < FOTO.MIN_LADO });
+        }, function () {}).then(function () { return conferir(k + 1); });
+      }
       function proxima() {
         if (i >= n) return;
         var arq = arqs[i];
         function segue() { i++; proxima(); }
-        if (arq.size > 40 * 1024 * 1024) { aviso(rot('A foto é grande demais (máx. 40 MB).'), 'erro'); setTimeout(segue, 1500); return; }
-        aviso(rot('Conferindo a foto…'));
+        if (pular[i]) return segue();
+        if (arq.size > GRANDE) { aviso(rot('A foto é grande demais (máx. 40 MB).', i), 'erro'); setTimeout(segue, 1500); return; }
+        aviso(rot('Enviando a foto…', i));
         P.prepararFoto(arq).then(function (pr) {
-          var a = document.getElementById('pt-aviso'); if (a) a.remove();
-          return (pr.avisos.length ? perguntar(pr.avisos, pr.lado < FOTO.MIN_LADO) : Promise.resolve(true)).then(function (usar) {
-            if (!usar) { if (pr.im.close) pr.im.close(); return; }
-            aviso(rot('Enviando a foto…'));
-            if (pr.lado < FOTO.MIN_LADO) pr = P.ampliar(pr);
-            return P.gerarTamanhos(pr).then(function (t) {
-              if (pr.im.close) pr.im.close();
-              return enviar(t.s.b).then(function (r1) {
-                if (!r1.ok) { aviso(msgEnvio(r1), 'erro'); return; }
-                var foto = { s: r1.j.s, w: t.s.w };
-                if (pr.ampliada) { foto.ampliada = true; foto.lado_original = pr.lado_original; }
-                var fim = function () { var a2 = document.getElementById('pt-aviso'); if (a2) a2.remove(); cb(foto); };
-                if (!t.g) return fim();
-                return enviar(t.g.b).then(function (r2) {
-                  if (r2.ok) { foto.g = r2.j.s; foto.gw = t.g.w; }
-                  fim(); // sem a grande, o site usa a de 1280 px
-                });
+          if (pr.lado < FOTO.MIN_LADO) pr = P.ampliar(pr);
+          return P.gerarTamanhos(pr).then(function (t) {
+            if (pr.im.close) pr.im.close();
+            return enviar(t.s.b).then(function (r1) {
+              if (!r1.ok) { aviso(msgEnvio(r1), 'erro'); return; }
+              var foto = { s: r1.j.s, w: t.s.w };
+              if (pr.ampliada) { foto.ampliada = true; foto.lado_original = pr.lado_original; }
+              var fim = function () { var a2 = document.getElementById('pt-aviso'); if (a2) a2.remove(); cb(foto); };
+              if (!t.g) return fim();
+              return enviar(t.g.b).then(function (r2) {
+                if (r2.ok) { foto.g = r2.j.s; foto.gw = t.g.w; }
+                fim(); // sem a grande, o site usa a de 1280 px
               });
             });
           });
-        }).catch(function () { aviso(rot('Não consegui ler essa foto. Tente outra.'), 'erro'); }).then(segue);
+        }).catch(function () { aviso(rot('Não consegui ler essa foto. Tente outra.', i), 'erro'); }).then(segue);
       }
-      proxima();
+      conferir(0).then(function () {
+        var a = document.getElementById('pt-aviso'); if (a) a.remove();
+        return ruins.length ? perguntar(ruins, n) : true;
+      }).then(function (usar) {
+        if (!usar) ruins.forEach(function (r) { pular[r.k] = true; });
+        proxima();
+      });
     };
     document.body.appendChild(inp); inp.click();
   };
