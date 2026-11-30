@@ -1229,6 +1229,18 @@ def versao_ativos():
     return h.hexdigest()[:10]
 
 
+RE_HOST = re.compile(r"[A-Za-z0-9.-]{1,253}(:\d{1,5})?")
+
+
+def origem_publica(request):
+    """https://dominio de quem pediu a página (atrás do túnel do Cloudflare o pedido chega em http, com X-Forwarded-Proto)."""
+    host = request.headers.get("host", "")
+    if not RE_HOST.fullmatch(host):
+        host = next(iter(sorted(ORIGENS)), "http://localhost").split("://", 1)[-1]
+    https = HTTPS or request.headers.get("x-forwarded-proto", "").split(",")[0].strip() == "https"
+    return ("https://" if https else "http://") + host.lower()
+
+
 def html_versionado(request, alvo):
     st, v = alvo.stat(), versao_ativos()
     chave = (str(alvo), st.st_mtime_ns, st.st_size, v)
@@ -1238,6 +1250,9 @@ def html_versionado(request, alvo):
             t = t.replace(a, b.format(v=v))
         _HTML[str(alvo)] = (chave, t.encode("utf-8"), '"' + hashlib.sha256(t.encode("utf-8")).hexdigest()[:20] + '"')
     _, corpo, etag = _HTML[str(alvo)]
+    if b"{{ORIGEM}}" in corpo:   # T30: as redes pedem endereço completo na prévia (og:image, og:url)
+        o = origem_publica(request)
+        corpo, etag = corpo.replace(b"{{ORIGEM}}", o.encode()), etag[:-1] + "-" + hashlib.sha256(o.encode()).hexdigest()[:6] + '"'
     h = {"Cache-Control": "no-cache", "ETag": etag, "Cloudflare-CDN-Cache-Control": "no-store"}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=h)

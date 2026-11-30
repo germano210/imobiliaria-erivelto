@@ -33,6 +33,12 @@ K4_NOVOS = ("sobrado:'<path d=\"M4 10.5 12 4l8 6.5\"/><path d=\"M6 9v11h12V9\"/>
             "galpao:'<path d=\"M3.6 19.6V10L12 5l8.4 5v9.6\"/><path d=\"M3.6 19.6h16.8\"/><path d=\"M8 19.6v-6h8v6M8 16.6h8\"/>',"
             "aluguel:'<circle cx=\"8\" cy=\"12\" r=\"3.6\"/><path d=\"M11.6 12h8.4M17 12v3M19.8 12v2.4\"/>',")
 
+# T30: prévia do link (WhatsApp, Facebook, Instagram, Telegram...). {{ORIGEM}} vira "https://dominio" no servidor
+# (app.py, html_versionado), porque as redes exigem endereço completo na imagem.
+T30_TITULO = "Erivelto Santos · Corretor de imóveis em Santo Antônio da Patrulha"
+T30_DESC = ("Casas, apartamentos, terrenos e sítios à venda e para alugar em Santo Antônio da Patrulha e região. "
+            "CRECI 63.464. Fale direto pelo WhatsApp.")
+
 # (nome, tarefa, texto antigo, texto novo). Cada texto antigo aparece UMA vez no artefato.
 REMENDOS = [
     ("fotos livres: o corretor escolhe no painel (foto.l); sem escolha, 3 livres e borra da 4ª", "R86k",
@@ -112,6 +118,16 @@ REMENDOS = [
     ("mapa antigo de Santo Antônio removido: sem imagens, sem tabela de cidades (o satélite da Esri é o único mapa)", "R87h",
      'var j2={"Santo Antônio da Patrulha":{img:"m15/sap.webp",blur:"m15/sap_borrado.webp",Z:16,X0:6032993,Y0:9844708,W:2658,H:2687,mpp:2.0722,cc:[-50.5175,-29.8268],det:{img:"m16/sap_det.webp",x:750,y:753,w:1158,h:1158},r20:"v1222/sap_w.webp",bl20:"v1222/sap_wbl.webp",km20:5.508,x20:0,y20:0,w20:2658}}',
      'var j2={}'),
+    ("prévia do link no WhatsApp e redes (Open Graph): título, descrição, imagem 1200x630 com o logo", "T30",
+     '<meta name="description" content="Erivelto Santos, corretor de imóveis (CRECI 63.464). Veja as casas disponíveis e fale pelo WhatsApp.">',
+     '<meta name="description" content="' + T30_DESC + '">'
+     '<meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">'
+     '<meta property="og:site_name" content="Erivelto Santos · Corretor de imóveis">'
+     '<meta property="og:title" content="' + T30_TITULO + '"><meta property="og:description" content="' + T30_DESC + '">'
+     '<meta property="og:url" content="{{ORIGEM}}/"><meta property="og:image" content="{{ORIGEM}}/og.jpg?v=1">'
+     '<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+     '<meta property="og:image:alt" content="Logo de Erivelto Santos, corretor de imóveis, sobre a fachada de uma casa à noite">'
+     '<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0D0D0C">'),
 ]
 
 
