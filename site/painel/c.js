@@ -119,7 +119,7 @@ Object.assign(window.ICO14, {
   }
   function lerPub(p) { if (!p.c || !p.x) { var t = { infos: p.infos, ar: p.ar }; ler(t); p.c = p.c || t.c; p.m = p.m || t.m; p.x = p.x || t.x; p.outros = p.outros || t.outros; } var keep = p.pub; p.pub = null; lerLinhas(p); p.pub = keep; }
   function sincLinhas(im) {
-    if (Array.isArray(im.cm)) { var c = {}; im.cm.forEach(function (r) { var k = CM_C[r.k]; if (!k) return; var q = r.k === 'garagem' ? Math.max(1, +r.q || 1) : 1; c[k] = (c[k] || 0) + q; if (r.k === 'suite') c.quartos = (c.quartos || 0) + 1; }); im.c = c; }
+    if (Array.isArray(im.cm)) { var c = {}; im.cm.forEach(function (r) { var k = CM_C[r.k]; if (!k) return; var q = Math.max(1, +r.q || 1); c[k] = (c[k] || 0) + q; });   /* R87i: quantidade em cada linha; suíte conta só como suíte (não soma em quartos) */ im.c = c; }
     if (Array.isArray(im.ot)) { im.x = []; im.outros = []; im.ot.forEach(function (r) { if (ICO[r.k] && r.k !== 'mais' && r.n === ICO[r.k][0]) im.x.push(r.k); else im.outros.push(r.n); }); }
   }
   function escrever(im) {
@@ -127,6 +127,7 @@ Object.assign(window.ICO14, {
     var c = im.c || {}, m = im.m || {}, inf = [];
     if (im.tipo !== 'terreno') {   // CONT_T já limita o que cada tipo tem (trocarTipo tira o resto)
       if (c.quartos) inf.push({ i: 'cama', t: c.quartos + (c.suites ? ' (' + plural(c.suites, 'suíte', 'suítes') + ')' : '') });
+      else if (c.suites) inf.push({ i: 'cama', t: plural(c.suites, 'suíte', 'suítes') });
       if (c.banheiros) inf.push({ i: 'banho', t: String(c.banheiros) });
       if (c.vagas) inf.push({ i: 'garagem', t: plural(c.vagas, 'vaga', 'vagas') });
       if (c.salas) inf.push({ i: 'sofa', t: plural(c.salas, 'sala', 'salas') });
@@ -152,7 +153,8 @@ Object.assign(window.ICO14, {
   function fichas(im) {
     var c = im.c || {}, m = im.m || {}, f = [];
     if (im.tipo !== 'terreno') {
-      if (c.quartos) f.push(['cama', plural(c.quartos, 'quarto', 'quartos') + (c.suites ? ' (' + plural(c.suites, 'suíte', 'suítes') + ')' : '')]);
+      if (c.quartos) f.push(['cama', plural(c.quartos, 'quarto', 'quartos')]);
+      if (c.suites) f.push(['suite', plural(c.suites, 'suíte', 'suítes')]);
       if (c.banheiros) f.push(['banho', plural(c.banheiros, 'banheiro', 'banheiros')]);
       if (c.salas) f.push(['sofa', plural(c.salas, 'sala', 'salas')]);
       if (c.cozinhas) f.push(['cozinha', plural(c.cozinhas, 'cozinha', 'cozinhas')]);
@@ -179,7 +181,7 @@ Object.assign(window.ICO14, {
       if (!r || !r.n) return;
       var chave = PLU[r.k] ? r.k : r.k === 'garagem' ? 'garagem' : 'n:' + r.n.replace(/\s+\d+$/, '');
       if (!g[chave]) { g[chave] = { k: r.k, n: r.n.replace(/\s+\d+$/, ''), q: 0 }; ordem.push(chave); }
-      g[chave].q += r.k === 'garagem' ? Math.max(1, +r.q || 1) : 1;
+      g[chave].q += Math.max(1, +r.q || 1);
     });
     var f = ordem.map(function (ch) { var o = g[ch]; if (PLU[o.k]) return [o.k, plural(o.q, PLU[o.k][0], PLU[o.k][1])]; if (o.k === 'garagem') return ['garagem', plural(o.q, 'vaga', 'vagas')]; return [ICO[o.k] ? o.k : 'mais', o.q > 1 ? o.q + ' × ' + o.n : o.n]; });
     return f.concat(fichas({ tipo: 'terreno', m: im.m, c: {} }));
@@ -349,15 +351,29 @@ Object.assign(window.ICO14, {
   var ICO_COM2 = ["hall", "copa", "gourmet", "servico", "dependencia", "hospedes", "bebe", "brinquedoteca", "atelie", "cinema", "jogos", "adega", "biblioteca", "sotao", "porao", "deposito", "terraco", "quintal"];
   var ICO_ITE2 = ["hidro", "deck", "pergolado", "quiosque", "horta", "pomar", "lago", "gas", "aquecimento", "fibra", "gerador", "cisterna", "carregador", "bicicletario", "coworking", "acessivel", "sol", "reformado", "estreia", "financia", "permuta"];
   var NOME_NOVO = { cama: 'Quarto', suite: 'Suíte', banho: 'Banheiro', sofa: 'Sala', cozinha: 'Cozinha', garagem: 'Garagem', mais: '' };
+  /* R87i (John 30/11): cada cômodo tem quantidade (q) e o m² de cada unidade (ms). Com 1 unidade segue o formato de antes (m2). */
+  var QMAX = 12;
+  function qtd(o) { return Math.max(1, Math.min(QMAX, Math.round(+o.q) || 1)); }
+  function unid(o, q) { var a = Array.isArray(o.ms) ? o.ms.slice() : (o.m2 ? [o.m2] : []); while (a.length < q) a.push(0); return a.slice(0, q); }
+  function grava(o, q, a) {
+    a = a.slice(0, q);
+    if (q <= 1) { delete o.q; delete o.ms; if (+a[0]) o.m2 = +a[0]; else delete o.m2; }
+    else { o.q = q; o.ms = a.map(function (v) { return +v || 0; }); delete o.m2; }
+  }
   function edLinhas(r, chave, comMed, fim, extra) {
     var pick = null;   // null = lista; 'novo' = escolhendo ícone de um novo; número = trocando o ícone da linha
     var maisAberto = false;
     function L() { ATUAL[chave] = ATUAL[chave] || []; return ATUAL[chave]; }
     function linha(o, j) {
-      var gar = o.k === 'garagem', v = gar ? (o.q || '') : (o.m2 || '');
+      var gar = o.k === 'garagem', v = gar ? (o.q || '') : (o.m2 || ''), q = gar ? 1 : qtd(o), us = gar ? [] : unid(o, q), med = '';
+      if (comMed && gar) med = '<span class="cm-m"><input inputmode="decimal" data-m2 maxlength="7" value="' + esc(v) + '" placeholder="—" aria-label="Vagas"><span>vagas</span></span>';
+      else if (comMed) {
+        med = '<span class="cm-q" role="group" aria-label="Quantidade de ' + esc(o.n || 'item') + '"><button type="button" data-qm aria-label="Menos um"' + (q <= 1 ? ' disabled' : '') + '>−</button><b>' + q + '×</b><button type="button" data-qp aria-label="Mais um"' + (q >= QMAX ? ' disabled' : '') + '>+</button></span>' +
+          us.map(function (u, i) { return '<label class="cm-m">' + (q > 1 ? '<small>' + (i + 1) + '</small>' : '') + '<input inputmode="decimal" data-mu="' + i + '" maxlength="7" value="' + esc(u || '') + '" placeholder="—" aria-label="m² ' + (q > 1 ? 'do ' + esc(o.n || 'item') + ' ' + (i + 1) : 'de ' + esc(o.n || 'item')) + '"><span>m²</span></label>'; }).join('');
+      }
       return '<div class="cm-r" data-r="' + j + '"><button class="cm-gp" data-grip aria-label="Segure e arraste para mudar a ordem" title="Arraste para mudar a ordem">⠿</button><button class="cm-i" data-ico aria-label="Trocar o ícone de ' + esc(o.n || 'item') + '">' + ic(ICO[o.k] ? o.k : 'mais') + '</button>' +
         '<div class="cm-t"><input class="cm-n" data-n maxlength="40" value="' + esc(o.n || '') + '" placeholder="Nome" aria-label="Nome">' +
-        '<div class="cm-l2">' + (comMed ? '<span class="cm-m"><input inputmode="decimal" data-m2 maxlength="7" value="' + esc(v) + '" placeholder="—" aria-label="' + (gar ? 'Vagas' : 'Medida em m²') + '"><span>' + (gar ? 'vagas' : 'm²') + '</span></span>' : '') +
+        '<div class="cm-l2">' + med +
         '<input class="cm-o" data-o maxlength="120" value="' + esc(o.o || '') + '" placeholder="+ observação" aria-label="Observação"></div></div>' +
         '<button class="cm-x" data-x aria-label="Excluir ' + esc(o.n || 'item') + '">✕</button></div>';
     }
@@ -407,6 +423,12 @@ Object.assign(window.ICO14, {
         row.querySelector('[data-o]').oninput = function () { var v = this.value.trim(); if (v) o.o = v; else delete o.o; mudou(); };
         var m2 = row.querySelector('[data-m2]');
         if (m2) m2.oninput = function () { var d = this.value.replace(/[^\d,]/g, '').slice(0, 7); this.value = d; var v = +d.replace(',', '.') || 0; if (o.k === 'garagem') o.q = Math.max(1, Math.round(v) || 1); else if (v) o.m2 = v; else delete o.m2; mudou(); };
+        row.querySelectorAll('[data-mu]').forEach(function (mi) {
+          mi.oninput = function () { var d = this.value.replace(/[^\d,]/g, '').slice(0, 7); this.value = d; var q = qtd(o), a = unid(o, q); a[+mi.dataset.mu] = +d.replace(',', '.') || 0; grava(o, q, a); mudou(); };
+        });
+        var qm = row.querySelector('[data-qm]'), qp = row.querySelector('[data-qp]');
+        if (qm) qm.onclick = function () { var q = qtd(o); if (q > 1) { grava(o, q - 1, unid(o, q)); mudou(); desenha(); } };
+        if (qp) qp.onclick = function () { var q = qtd(o); if (q < QMAX) { grava(o, q + 1, unid(o, q + 1)); mudou(); desenha(); } };
         row.querySelector('[data-x]').onclick = function () { L().splice(j, 1); mudou(); desenha(); };
         row.querySelectorAll('input').forEach(function (i) { i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }; });
       });

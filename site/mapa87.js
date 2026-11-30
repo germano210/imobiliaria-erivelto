@@ -1,10 +1,11 @@
 /* R87 (John 26/11): mapa de satélite da Esri (ArcGIS) para todas as cidades, igual em todas, com zoom.
    Usado pela ficha do site (ponte.js) e pelo painel ("No mapa"). Carrega o MapLibre (vendor/) só quando um mapa abre.
-   A chave é de navegador (fica visível no site): ela precisa estar restrita, no ArcGIS, aos endereços dos sites
-   (Referrers) e só com acesso a Basemaps e Geocoding. Trocar a chave: mudar CHAVE abaixo. */
+   A chave é de navegador (fica visível no site). R87i (John 30/11): ela está ABERTA, sem lista de endereços (Referrers vazio),
+   para funcionar em qualquer domínio nosso. O risco é alguém copiar a chave e gastar a cota (2 mi de blocos/mês; sem pagamento por
+   excedente, o mapa só para até virar o mês): vigiar o uso na Esri (Uso) e, se houver abuso, regenerar a chave e trocar CHAVE abaixo. */
 (function () {
   'use strict';
-  var CHAVE = 'AAPTayLqX37B4P1KzX45PtCOpew..0WNxJXY4eqN9DHt3HDpetQCXu409dRbS_0sTtgqEFNj7N9MH1YhwEdf7UEspC1eGCnpZIAH1utysD9SPyMOx2FDUHEkwlFHRvWnX7fCI8QniAFelub2_lba63yJQeo-xHBCRKJILZZIHCVrLP4reJxqWsCfQQXYCmopYAW9IisduOnfNKQcK56AZc-9EiqYgEsmxE5jHZmmzA66nAi4q146ZaVThchymxSGvloqRt8T_1ARfUV64ta8Uiw-xmwQ.AT1_YpGZlLjU';
+  var CHAVE = 'AAPTa-t8wNJ-aYJKSRlhp1ah4qQ..fTlI5GYt9RSpBvTZDvFLlKj1l4LqQSoYmB4a6BKzd1WEVRKoEbhLG6NVghUNwVp8ySO5xVqx9VLAOYz0h5WoEWPJp0d_wp2SBWeaR81TyZw_Ly8mD6aBDZl4iJSvbFZW2PPXP_6-CE_3qt8FoDUlbTOxDcOvqW0ltBlbQr5SvISS0rHeSt2w2nG8jlQQsDblCzo5Jf3QuHnlW_0lNFoYSnFmY16I5gxa8RHk9xLNxgYjk1e-lKCs2sxhMt54nI4.AT1_YpGZlLjU';
   var ESTILO = 'https://basemapstyles-api.arcgis.com/arcgis/rest/services/styles/v2/styles/arcgis/imagery?language=pt-BR&token=' + encodeURIComponent(CHAVE);
   var GEO = 'https://geocode-api.arcgis.com/arcgis/rest/services/World/GeocodeServer/';
   var me = document.currentScript, BASE = me && me.src ? me.src.replace(/[^/]*(\?.*)?$/, '') : '';

@@ -387,10 +387,30 @@
       return comodos ? { k: k, n: NOME86[o.i] || String(o.t), s: NOME86[o.i] ? String(o.t) : '', o: '' } : { k: k, n: String(o.t).charAt(0).toUpperCase() + String(o.t).slice(1), o: '' };
     });
   }
+  // R87i (John 30/11): "3 quartos · 12 a 18 m²" (quantidade + faixa de m²) em vez de uma lista longa
+  function plural86(n) {
+    var t = String(n).trim().replace(/\s+\d+$/, ''), baixo = t.toLowerCase();
+    if (/(ão|ao)$/.test(baixo)) return t.slice(0, -2) + 'ões';
+    if (/m$/.test(baixo)) return t.slice(0, -1) + 'ns';
+    if (/[rz]$/.test(baixo)) return t + 'es';
+    if (/s$/.test(baixo)) return t;
+    return t + 's';
+  }
+  function medUn86(ms, q) {
+    if (!ms.length) return '';
+    var mn = Math.min.apply(null, ms), mx = Math.max.apply(null, ms), f = function (v) { return (+v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
+    if (mn === mx) return q > 1 && ms.length === q ? f(mn) + ' m² cada' : f(mn) + ' m²';
+    return f(mn) + ' a ' + f(mx) + ' m²';
+  }
   function linhas86(a) {
     if (!Array.isArray(a.cm)) return deInfos86(a, true);
     var L = [];
-    (Array.isArray(a.cm) ? a.cm : []).forEach(function (r) { if (r && r.n) L.push({ k: r.k, n: r.n, s: r.k === 'garagem' ? (r.q > 1 ? r.q + ' vagas' : '1 vaga') : (r.m2 ? m2txt(r.m2) : ''), o: r.o || '' }); });
+    (Array.isArray(a.cm) ? a.cm : []).forEach(function (r) {
+      if (!r || !r.n) return;
+      if (r.k === 'garagem') { L.push({ k: r.k, n: r.n, s: r.q > 1 ? r.q + ' vagas' : '1 vaga', o: r.o || '' }); return; }
+      var q = Math.max(1, Math.min(12, Math.round(+r.q) || 1)), ms = (Array.isArray(r.ms) ? r.ms : (r.m2 ? [r.m2] : [])).map(Number).filter(function (v) { return v > 0; });
+      L.push({ k: r.k, n: q > 1 ? q + ' ' + plural86(r.n).toLowerCase() : r.n, s: medUn86(ms, q), o: r.o || '' });
+    });
     return L;
   }
   // R87 (John 26/11): medidas e valores (áreas, terreno, andar, condomínio, IPTU, frente) não apareciam no cartão nem na ficha
