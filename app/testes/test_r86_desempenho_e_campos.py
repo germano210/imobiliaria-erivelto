@@ -32,6 +32,13 @@ def test_r86_campos_novos_chegam_ao_site(painel, c):
         assert i[k] == v, k
 
 
+def test_r87i_comodo_com_quantidade_e_m2_de_cada_unidade_chega_ao_site(painel, c):
+    cm = [{"k": "cama", "n": "Quarto", "q": 3, "ms": [12, 18, 15]}, {"k": "suite", "n": "Suíte", "m2": 20}, {"k": "garagem", "n": "Garagem", "q": 2}]
+    publicar(painel, imovel("n2", cm=cm))
+    i = [x for x in c.get("/api/estado").json()["imoveis"] if x["id"] == "n2"][0]
+    assert i["cm"] == cm
+
+
 def test_r86_cep_preenche_endereco_so_para_o_painel(painel, c, monkeypatch):
     import app as erv
     monkeypatch.setattr(erv, "_viacep", lambda cep: {"logradouro": "Rua Teste", "bairro": "Centro", "localidade": "Osório", "uf": "RS"})
