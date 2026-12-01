@@ -402,3 +402,12 @@ html.r86mo .r87-m{aspect-ratio:1.15/1}
 .mw12 .h87m{position:absolute;inset:0;z-index:6;border-radius:inherit;overflow:hidden;background:#1d2a22}
 .mw12.h87-on .mp12,.mw12.h87-on .zm12{visibility:hidden!important}
 .mw12 .h87m .maplibregl-ctrl-top-right{margin:12px}
+/* Puxar para atualizar, no celular (30/11): bolinha escura com borda e seta douradas; dourada cheia quando já pode soltar. */
+.pt-puxa{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;z-index:2100;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(13,13,12,.74);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(212,175,95,.6);color:#D4AF5F;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transform:translate(-50%,-56px);pointer-events:none;will-change:transform}
+.pt-puxa svg{width:22px;height:22px}
+.pt-puxa.pronto{background:#D4AF5F;color:#0D0D0C;border-color:#D4AF5F}
+.pt-puxa.volta{transition:transform .25s ease,opacity .25s ease,background-color .2s}
+.pt-puxa.vai svg{animation:pt-gira .8s linear infinite}
+@keyframes pt-gira{to{transform:rotate(360deg)}}
+.pt-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:reduce){.pt-puxa.volta{transition:none}.pt-puxa.vai svg{animation:none}.pt-puxa svg{transform:none!important}}

@@ -1473,6 +1473,71 @@
     else window.addEventListener('loadingfim', visitou86, { once: true });
   }
 
+  /* ---------- puxar para atualizar, no celular (30/11, Germano) ----------
+     O "puxar" do navegador não funciona aqui: a página não rola e a lista tem overscroll-behavior:contain (de propósito, para o
+     mapa e a lista não arrastarem a página). Então o gesto é do site: com o que está sob o dedo no topo, puxar para baixo mostra
+     a bolinha dourada; passou do ponto e soltou, recarrega. Fica de fora do mapa, de campos, da lista de cidades, da ficha, de
+     telas por cima e da abertura. Leitor de tela ouve "Atualizando…"; quem pede menos movimento não vê a seta girar. */
+  var PUXA = { cand: false, ativo: false, y0: 0, x0: 0, d: 0, el: null, sr: null, LIM: 70, MAX: 120 };
+  var PUXA_FORA = 'input, textarea, select, [contenteditable], .mp12, .mw12, .dd12, .nv12, .uc12, .ld12, .pt-tela, [aria-modal="true"]';
+  function puxaPode(t) {
+    if (!t || !t.closest || t.closest(PUXA_FORA)) return false;
+    if (!visivel86(document.querySelector('.go12')) && !visivel86(document.querySelector('.ls12'))) return false;   // abertura rodando
+    if ([].some.call(document.querySelectorAll('.pp12.v, .pt-tela, [aria-modal="true"]'), visivel86)) return false;
+    var ls = document.querySelector('.ls12');                                   // lista aberta: só no topo dela, mesmo com o dedo
+    if (visivel86(ls) && ls.scrollTop > 0) return false;                          // no cartão de busca, que fica por cima dela no celular
+    var r = rolavel86(t); return !r || r.scrollTop <= 0;
+  }
+  function puxaEl() {
+    if (PUXA.el) return PUXA.el;
+    css();
+    PUXA.el = el('div', { class: 'pt-puxa', 'aria-hidden': 'true' });
+    PUXA.el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.3h-4.3"/></svg>';
+    PUXA.sr = el('div', { class: 'pt-sr', role: 'status', 'aria-live': 'polite' });
+    document.body.appendChild(PUXA.el); document.body.appendChild(PUXA.sr);
+    return PUXA.el;
+  }
+  function puxaMostra(d) {
+    var e = puxaEl(); e.classList.remove('volta');
+    e.style.transform = 'translate(-50%,' + Math.round(d - 56) + 'px)'; e.style.opacity = String(Math.min(1, d / 40));
+    e.firstChild.style.transform = 'rotate(' + Math.round(d / PUXA.LIM * 270) + 'deg)';
+    e.classList.toggle('pronto', d >= PUXA.LIM);
+  }
+  function puxaEsconde() {
+    if (!PUXA.el) return;
+    PUXA.el.classList.add('volta'); PUXA.el.classList.remove('pronto');
+    PUXA.el.style.transform = 'translate(-50%,-56px)'; PUXA.el.style.opacity = '0';
+  }
+  function puxaFim(ev) {
+    var ia = PUXA.ativo && PUXA.d >= PUXA.LIM && ev.type === 'touchend';
+    PUXA.cand = PUXA.ativo = false;
+    if (!ia) { puxaEsconde(); return; }
+    var e = puxaEl(); e.classList.add('vai', 'volta'); e.style.transform = 'translate(-50%,' + (PUXA.LIM - 56) + 'px)';
+    PUXA.sr.textContent = 'Atualizando…';
+    setTimeout(function () { location.reload(); }, 180);
+  }
+  if (P.pagina === 'site' && 'ontouchstart' in window) {
+    document.addEventListener('touchstart', function (ev) {
+      PUXA.cand = PUXA.ativo = false; PUXA.d = 0;
+      if (ev.touches.length !== 1 || !puxaPode(ev.target)) return;
+      PUXA.cand = true; PUXA.y0 = ev.touches[0].clientY; PUXA.x0 = ev.touches[0].clientX;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (ev) {
+      if (!PUXA.cand) return;
+      if (ev.touches.length !== 1 || (ev.defaultPrevented && !PUXA.ativo)) { PUXA.cand = false; puxaEsconde(); return; }
+      var dy = ev.touches[0].clientY - PUXA.y0, dx = ev.touches[0].clientX - PUXA.x0;
+      if (!PUXA.ativo) {
+        if (dy < -4 || Math.abs(dx) > Math.max(10, dy)) { PUXA.cand = false; return; }     // rolando para cima ou de lado
+        if (dy < 10 || dy < Math.abs(dx) * 1.3 || !puxaPode(ev.target)) return;
+        PUXA.ativo = true;
+      }
+      if (ev.cancelable) ev.preventDefault();
+      PUXA.d = Math.max(0, Math.min(PUXA.MAX, (dy - 10) * 0.55)); puxaMostra(PUXA.d);
+    }, { passive: false });
+    document.addEventListener('touchend', puxaFim, { passive: true });
+    document.addEventListener('touchcancel', puxaFim, { passive: true });
+  }
+
   /* ---------- partida ---------- */
   var comeco = P.pagina === 'painel' ? iniciarPainel : iniciarSite;
   detectar().then(function (ok) { if (ok) return comeco(); iniciar(); if (P.pagina === 'site') { css(); rodape(); liga86(); } }).catch(function (e) {
