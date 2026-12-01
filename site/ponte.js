@@ -1427,6 +1427,43 @@
     });
   }
 
+  /* ---------- teclado no site (30/11, Germano) ----------
+     A página não rola (o body tem overflow hidden): quem rola é a lista de imóveis (.ls12) ou a ficha aberta.
+     Setas ↑/↓ rolam o que está na frente. Enter, sem nada em foco, faz o mesmo que "Ver imóveis disponíveis" enquanto a busca
+     está na tela. Não mexe em campo de texto nem nos lugares que já tratam essas teclas (abertura do site, lista de cidades):
+     eles chamam preventDefault antes e este atalho fica de fora. */
+  function visivel86(e) {
+    if (!e || !e.getClientRects().length) return false;
+    if (e.checkVisibility) return e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    var s = getComputedStyle(e); return s.visibility !== 'hidden' && s.opacity !== '0';
+  }
+  function rolavel86(e) {
+    for (; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      var s = getComputedStyle(e);
+      if (/(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 2) return e;
+    }
+    return null;
+  }
+  function semFoco86() { var a = document.activeElement; return !a || a === document.body || a === document.documentElement; }
+  function teclado86(ev) {
+    var t = ev.target;
+    if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      var alvo = (!semFoco86() && rolavel86(document.activeElement)) || rolavel86(document.elementFromPoint(innerWidth / 2, innerHeight / 2));
+      if (!alvo) return;
+      ev.preventDefault();
+      alvo.scrollBy({ top: (ev.key === 'ArrowDown' ? 1 : -1) * Math.max(60, Math.round(alvo.clientHeight * 0.2)), behavior: ev.repeat ? 'auto' : 'smooth' });
+    } else if (ev.key === 'Enter' && semFoco86()) {
+      var ver = document.querySelector('.sc12 .go12, .go12');
+      if (!visivel86(ver) || visivel86(document.querySelector('.ls12'))) return;          // busca fora da tela ou lista já aberta
+      var aberto = [].some.call(document.querySelectorAll('.pp12.v, .pt-tela, [aria-modal="true"]'), visivel86);
+      if (aberto) return;                                                               // login, ficha ou aviso por cima
+      ev.preventDefault(); ver.click();
+    }
+  }
+  if (P.pagina === 'site') document.addEventListener('keydown', teclado86);
+
   /* ---------- partida ---------- */
   var comeco = P.pagina === 'painel' ? iniciarPainel : iniciarSite;
   detectar().then(function (ok) { if (ok) return comeco(); iniciar(); if (P.pagina === 'site') { css(); rodape(); liga86(); } }).catch(function (e) {
