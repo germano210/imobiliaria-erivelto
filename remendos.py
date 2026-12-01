@@ -128,6 +128,12 @@ REMENDOS = [
      '<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
      '<meta property="og:image:alt" content="Logo de Erivelto Santos, corretor de imóveis, sobre a fachada de uma casa à noite">'
      '<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0D0D0C">'),
+    ("loading só no 1º acesso: depois disso o piso de 5 s some e a barra segue só o carregamento real (cache)", "R88",
+     'var J8=5e3,A={',
+     'function R12(){try{return!!localStorage.getItem("erv_visitou")}catch(e){return!1}}var J8=R12()?1:5e3,A={'),
+    ("loading só no 1º acesso: sem o limite de velocidade da barra quando já visitou", "R88",
+     'A.shown+t/(D1?300:3e3)',
+     'A.shown+t/(D1||J8<2?300:3e3)'),
 ]
 
 

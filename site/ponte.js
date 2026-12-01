@@ -1464,6 +1464,15 @@
   }
   if (P.pagina === 'site') document.addEventListener('keydown', teclado86);
 
+  /* ---------- loading só no 1º acesso (30/11, Germano) ----------
+     Quando o loading termina, guarda "erv_visitou" no navegador (sem dado pessoal). Nas visitas seguintes o index.html
+     (remendo R88) tira o piso de 5 s do loading: a barra segue só o carregamento real, que vem do cache do navegador. */
+  function visitou86() { try { localStorage.setItem('erv_visitou', '1'); } catch (e) { /* navegador sem armazenamento: segue com o loading normal */ } }
+  if (P.pagina === 'site') {
+    if (window.__laco12 && window.__laco12.fimLoad) visitou86();          // o loading terminou antes deste arquivo chegar
+    else window.addEventListener('loadingfim', visitou86, { once: true });
+  }
+
   /* ---------- partida ---------- */
   var comeco = P.pagina === 'painel' ? iniciarPainel : iniciarSite;
   detectar().then(function (ok) { if (ok) return comeco(); iniciar(); if (P.pagina === 'site') { css(); rodape(); liga86(); } }).catch(function (e) {
