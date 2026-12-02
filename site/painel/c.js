@@ -19,7 +19,7 @@ Object.assign(window.ICO14, {
   'use strict';
   var ICO = window.ICO14;
   var EST = null, APP = null, TEL = null, SH = null;
-  var ABA = 'imoveis', TELA = 'lista', ATUAL = null, NOVO = false, CH = null, NOFOCO = false;
+  var DICA88 = null, ABA = 'desempenho', TELA = 'lista', ATUAL = null, NOVO = false, CH = null, NOFOCO = false;
   function srv() { return !!(window.PONTE && PONTE.srv); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ic(k, cl) { var e = ICO[k] || ICO.area; return '<svg viewBox="0 0 32 32" class="ix ' + (cl || '') + '" aria-hidden="true">' + e[1] + '</svg>'; }
@@ -137,7 +137,7 @@ Object.assign(window.ICO14, {
     if (m.cond) inf.push({ i: 'condominio', t: 'Condomínio R$ ' + pontos(m.cond) });
     if (m.iptu) inf.push({ i: 'condominio', t: 'IPTU R$ ' + pontos(m.iptu) + '/mês' });
     if (m.frente) inf.push({ i: 'frente', t: m.frente + ' m de frente' });
-    if (Array.isArray(im.ot)) im.ot.forEach(function (r) { if (r.n) inf.push({ i: ICO[r.k] ? r.k : 'mais', t: r.n }); });
+    if (Array.isArray(im.ot)) im.ot.forEach(function (r) { if (r.n) inf.push({ i: ICO[r.k] ? r.k : 'mais', t: nomeQtd(r) }); });
     else { (im.x || []).forEach(function (k) { if (ICO[k]) inf.push({ i: k, t: ICO[k][0].toLowerCase() }); }); (im.outros || []).forEach(function (o) { inf.push({ i: 'mais', t: o }); }); }
     im.infos = inf;
     var ar = [];
@@ -170,7 +170,7 @@ Object.assign(window.ICO14, {
     if (m.frente) f.push(['frente', m.frente + ' m de frente']);
     return f;
   }
-  function itens(im) { if (Array.isArray(im.ot)) return im.ot.map(function (r) { return [ICO[r.k] ? r.k : 'mais', r.n]; }); return (im.x || []).filter(function (k) { return ICO[k]; }).map(function (k) { return [k, ICO[k][0]]; }).concat((im.outros || []).map(function (o) { return ['mais', o]; })); }
+  function itens(im) { if (Array.isArray(im.ot)) return im.ot.map(function (r) { return [ICO[r.k] ? r.k : 'mais', nomeQtd(r)]; }); return (im.x || []).filter(function (k) { return ICO[k]; }).map(function (k) { return [k, ICO[k][0]]; }).concat((im.outros || []).map(function (o) { return ['mais', o]; })); }
   /* R86o (John 25/11): a linha "Cômodos e medidas" mostrava só quartos, banheiros, salas, cozinhas e vagas; os outros cômodos (closet, sacada, lavabo…) sumiam.
      Agora mostra todos os cômodos da lista (os repetidos viram "2 quartos"), depois as medidas. */
   var PLU = { cama: ['quarto', 'quartos'], suite: ['suíte', 'suítes'], banho: ['banheiro', 'banheiros'], sofa: ['sala', 'salas'], cozinha: ['cozinha', 'cozinhas'] };
@@ -360,6 +360,23 @@ Object.assign(window.ICO14, {
     if (q <= 1) { delete o.q; delete o.ms; if (+a[0]) o.m2 = +a[0]; else delete o.m2; }
     else { o.q = q; o.ms = a.map(function (v) { return +v || 0; }); delete o.m2; }
   }
+  /* R88 (John 01/12): "O que o imóvel tem" também tem quantidade e uma observação por unidade (ar-condicionado no quarto do casal e outro na sala).
+     Linha: {k,n,q,os[],o}. q<=1 usa só "o" (formato antigo); q>1 usa "q" e "os" (uma observação por unidade). */
+  function obsUn(o, q) { var a = Array.isArray(o.os) ? o.os.slice() : (o.o ? [o.o] : []); while (a.length < q) a.push(''); return a.slice(0, q); }
+  function gravaObs(o, q, a) {
+    a = a.slice(0, q).map(function (v) { return String(v || '').trim(); });
+    if (q <= 1) { delete o.q; delete o.os; if (a[0]) o.o = a[0]; else delete o.o; }
+    else { o.q = q; o.os = a; delete o.o; }
+  }
+  function pluralNome(n) {
+    var t = String(n).trim().replace(/\s+\d+$/, ''), b = t.toLowerCase();
+    if (/(ão|ao)$/.test(b)) return t.slice(0, -2) + 'ões';
+    if (/m$/.test(b)) return t.slice(0, -1) + 'ns';
+    if (/[rz]$/.test(b)) return t + 'es';
+    if (/s$/.test(b)) return t;
+    return t + 's';
+  }
+  function nomeQtd(r) { var q = Math.max(1, Math.min(12, Math.round(+r.q) || 1)); return q > 1 ? q + ' ' + pluralNome(r.n).toLowerCase() : r.n; }
   function edLinhas(r, chave, comMed, fim, extra) {
     var pick = null;   // null = lista; 'novo' = escolhendo ícone de um novo; número = trocando o ícone da linha
     var maisAberto = false;
@@ -371,10 +388,15 @@ Object.assign(window.ICO14, {
         med = '<span class="cm-q" role="group" aria-label="Quantidade de ' + esc(o.n || 'item') + '"><button type="button" data-qm aria-label="Menos um"' + (q <= 1 ? ' disabled' : '') + '>−</button><b>' + q + '×</b><button type="button" data-qp aria-label="Mais um"' + (q >= QMAX ? ' disabled' : '') + '>+</button></span>' +
           us.map(function (u, i) { return '<label class="cm-m">' + (q > 1 ? '<small>' + (i + 1) + '</small>' : '') + '<input inputmode="decimal" data-mu="' + i + '" maxlength="7" value="' + esc(u || '') + '" placeholder="—" aria-label="m² ' + (q > 1 ? 'do ' + esc(o.n || 'item') + ' ' + (i + 1) : 'de ' + esc(o.n || 'item')) + '"><span>m²</span></label>'; }).join('');
       }
+      var obsHtml = '<input class="cm-o" data-o maxlength="120" value="' + esc(o.o || '') + '" placeholder="+ observação" aria-label="Observação">';
+      if (!comMed) {
+        var qi = qtd(o), os = obsUn(o, qi);
+        med = '<span class="cm-q" role="group" aria-label="Quantidade de ' + esc(o.n || 'item') + '"><button type="button" data-qm aria-label="Menos um"' + (qi <= 1 ? ' disabled' : '') + '>−</button><b>' + qi + '×</b><button type="button" data-qp aria-label="Mais um"' + (qi >= QMAX ? ' disabled' : '') + '>+</button></span>';
+        if (qi > 1) obsHtml = '<span class="cm-us">' + os.map(function (u, i) { return '<label class="cm-u"><small>' + (i + 1) + '</small><input class="cm-o" data-ou="' + i + '" maxlength="120" value="' + esc(u) + '" placeholder="+ observação do ' + (i + 1) + '" aria-label="Observação do ' + esc(o.n || 'item') + ' ' + (i + 1) + '"></label>'; }).join('') + '</span>';
+      }
       return '<div class="cm-r" data-r="' + j + '"><button class="cm-gp" data-grip aria-label="Segure e arraste para mudar a ordem" title="Arraste para mudar a ordem">⠿</button><button class="cm-i" data-ico aria-label="Trocar o ícone de ' + esc(o.n || 'item') + '">' + ic(ICO[o.k] ? o.k : 'mais') + '</button>' +
         '<div class="cm-t"><input class="cm-n" data-n maxlength="40" value="' + esc(o.n || '') + '" placeholder="Nome" aria-label="Nome">' +
-        '<div class="cm-l2">' + med +
-        '<input class="cm-o" data-o maxlength="120" value="' + esc(o.o || '') + '" placeholder="+ observação" aria-label="Observação"></div></div>' +
+        '<div class="cm-l2">' + med + obsHtml + '</div></div>' +
         '<button class="cm-x" data-x aria-label="Excluir ' + esc(o.n || 'item') + '">✕</button></div>';
     }
     function desenha(focar) {
@@ -410,25 +432,30 @@ Object.assign(window.ICO14, {
         '<div class="dica">Segure o ⠿ e arraste para mudar a ordem. Toque no ícone para trocar e no texto para editar. A observação aparece no site, embaixo do nome.</div>' +
         '<h2>Frases para a observação</h2>' + frasesHtml(FRASES_OBS, 'data-fo') + '<div class="dica">Toque numa frase para pôr na observação que você estava editando (ou na última linha).</div>' + (extra ? extra.html() : '');
       var ultimoO = null;
-      r.querySelectorAll('[data-o]').forEach(function (i) { i.addEventListener('focus', function () { ultimoO = i; }); });
+      r.querySelectorAll('[data-o],[data-ou]').forEach(function (i) { i.addEventListener('focus', function () { ultimoO = i; }); });
       r.querySelectorAll('[data-fo]').forEach(function (b) { b.onclick = function () {
-        var i = ultimoO || [].slice.call(r.querySelectorAll('[data-o]')).pop(); if (!i) { toast('Adicione um item primeiro.'); return; }
-        var o = L()[+i.closest('[data-r]').dataset.r]; var t = b.dataset.fo; o.o = o.o ? (o.o.indexOf(t) >= 0 ? o.o : o.o + ', ' + t) : t; i.value = o.o; mudou();
+        var i = ultimoO || [].slice.call(r.querySelectorAll('[data-o],[data-ou]')).pop(); if (!i) { toast('Adicione um item primeiro.'); return; }
+        var o = L()[+i.closest('[data-r]').dataset.r]; var t = b.dataset.fo;
+        if (i.hasAttribute('data-ou')) { var q = qtd(o), a = obsUn(o, q), u = +i.dataset.ou; a[u] = a[u] ? (a[u].indexOf(t) >= 0 ? a[u] : a[u] + ', ' + t) : t; i.value = a[u]; gravaObs(o, q, a); }
+        else { o.o = o.o ? (o.o.indexOf(t) >= 0 ? o.o : o.o + ', ' + t) : t; i.value = o.o; }
+        mudou();
       }; });
       arrasta(r, '[data-r]', function (it) { return it.querySelector('[data-grip]'); }, function (de, para) { moveArr(L(), de, para); mudou(); desenha(); });
       r.querySelectorAll('[data-r]').forEach(function (row) {
         var j = +row.dataset.r, o = L()[j];
         row.querySelector('[data-ico]').onclick = function () { pick = j; desenha(); };
         row.querySelector('[data-n]').oninput = function () { o.n = this.value.trim(); mudou(); };
-        row.querySelector('[data-o]').oninput = function () { var v = this.value.trim(); if (v) o.o = v; else delete o.o; mudou(); };
+        var oo = row.querySelector('[data-o]');
+        if (oo) oo.oninput = function () { var v = this.value.trim(); if (v) o.o = v; else delete o.o; mudou(); };
+        row.querySelectorAll('[data-ou]').forEach(function (ui) { ui.oninput = function () { var q = qtd(o), a = obsUn(o, q); a[+ui.dataset.ou] = this.value; gravaObs(o, q, a); mudou(); }; });
         var m2 = row.querySelector('[data-m2]');
         if (m2) m2.oninput = function () { var d = this.value.replace(/[^\d,]/g, '').slice(0, 7); this.value = d; var v = +d.replace(',', '.') || 0; if (o.k === 'garagem') o.q = Math.max(1, Math.round(v) || 1); else if (v) o.m2 = v; else delete o.m2; mudou(); };
         row.querySelectorAll('[data-mu]').forEach(function (mi) {
           mi.oninput = function () { var d = this.value.replace(/[^\d,]/g, '').slice(0, 7); this.value = d; var q = qtd(o), a = unid(o, q); a[+mi.dataset.mu] = +d.replace(',', '.') || 0; grava(o, q, a); mudou(); };
         });
         var qm = row.querySelector('[data-qm]'), qp = row.querySelector('[data-qp]');
-        if (qm) qm.onclick = function () { var q = qtd(o); if (q > 1) { grava(o, q - 1, unid(o, q)); mudou(); desenha(); } };
-        if (qp) qp.onclick = function () { var q = qtd(o); if (q < QMAX) { grava(o, q + 1, unid(o, q + 1)); mudou(); desenha(); } };
+        if (qm) qm.onclick = function () { var q = qtd(o); if (q > 1) { if (comMed) grava(o, q - 1, unid(o, q)); else gravaObs(o, q - 1, obsUn(o, q)); mudou(); desenha(); } };
+        if (qp) qp.onclick = function () { var q = qtd(o); if (q < QMAX) { if (comMed) grava(o, q + 1, unid(o, q + 1)); else gravaObs(o, q + 1, obsUn(o, q + 1)); mudou(); desenha(); } };
         row.querySelector('[data-x]').onclick = function () { L().splice(j, 1); mudou(); desenha(); };
         row.querySelectorAll('input').forEach(function (i) { i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }; });
       });
@@ -680,7 +707,7 @@ Object.assign(window.ICO14, {
     // R87 (John 26/11): o número conta só os contatos novos (ainda sem resposta) e fica num selo no canto do ícone
     var nL = (EST.d.leads || []).filter(function (l) { return (l.sit || 'novo') === 'novo'; }).length;
     function b(k, t, i, n) { return '<button data-tab="' + k + '"' + (ABA === k ? ' aria-current="page"' : '') + (n ? ' aria-label="' + t + ', ' + n + (n === 1 ? ' novo' : ' novos') + '"' : '') + '><span class="ixw">' + ic(i) + (n ? '<span class="n" aria-hidden="true">' + (n > 99 ? '99+' : n) + '</span>' : '') + '</span><span>' + t + '</span></button>'; }
-    return '<nav class="tabs" aria-label="Painel">' + b('site', 'Site', 'globo') + b('imoveis', 'Imóveis', 'casa2') + b('contatos', 'Contatos', 'conversa', nL) + b('desempenho', 'Desempenho', 'andar') + b('perfil', 'Perfil', 'perfil') + '</nav>';
+    return '<nav class="tabs" aria-label="Painel">' + b('desempenho', 'Desempenho', 'andar') + b('imoveis', 'Imóveis', 'casa2') + b('contatos', 'Contatos', 'conversa', nL) + b('site', 'Site', 'globo') + b('perfil', 'Perfil', 'perfil') + '</nav>';
   }
   function telaLista() {
     return '<div class="wrap"><h1>Imóveis</h1>' + lista().map(function (im, k) {
@@ -773,9 +800,52 @@ Object.assign(window.ICO14, {
     ABERT_T = Date.now();
     PONTE.req('GET', 'api/painel/desempenho').then(function (r) { if (r && r.ok) { ABERT = r.j.aberturas || []; if (ABA === 'desempenho') render(); } });
   }
+  /* R88 (John 01/12): UMA dica por vez, em ciclo (1→2→3→4→5→1…); só no site no ar. Na prévia (amostras) é só o exemplo "Adicione imóveis", com tudo zerado.
+     "Realizada" = tocar no botão da dica ou em "Já fiz": passa para a próxima dica que ainda vale para o momento. Onde o ciclo parou fica guardado neste aparelho. */
+  var DICA_ABERT_MIN = 10, DICA_DIAS = 30;   // (est.) "muito aberto" = 10 aberturas em 30 dias sem nenhum contato; John ajusta se quiser
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function siteUrl() { return location.origin + location.pathname.replace(/\/painel(\/index\.html)?\/?$/, '/'); }
+  function idadeDias(im) { var m = /^im([0-9a-z]+)$/.exec(im.id || ''), t = m ? parseInt(m[1], 36) : 0; return t > 1.4e12 && t < Date.now() + 864e5 ? (Date.now() - t) / 864e5 : null; }
+  function nomeIm(im) { return (im.cod ? im.cod : '') || im.nome || 'O imóvel'; }
+  function abre88(im) { ATUAL = im; ler(ATUAL); NOVO = false; TELA = 'cartao'; ABA = 'imoveis'; }
+  function lhs(texto) { return 'https://wa.me/?text=' + encodeURIComponent(texto); }
+  var ICO_WA = '<svg viewBox="0 0 32 32" class="ix" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4.5a11.5 11.5 0 0 0-9.9 17.3L4.5 27.5l5.9-1.5A11.5 11.5 0 1 0 16 4.5z"/><path d="M12.2 10.8c.4-.6 1-.5 1.3.1l.9 1.9c.2.4.1.8-.2 1.1l-.7.7c.9 1.7 2.2 3 3.9 3.9l.8-.8c.3-.3.7-.4 1.1-.2l1.9.9c.6.3.6.9.1 1.4-1.4 1.6-3.2 1.7-5.2.7a13 13 0 0 1-6-6c-1-2-.8-3.6.1-4.7z"/></svg>';
+  var DICAS = [
+    function (c) { return c.novos ? { t: c.novos + (c.novos === 1 ? ' contato ainda sem resposta.' : ' contatos ainda sem resposta.'), s: 'Responda ainda hoje.', b: 'Ver contatos', go: function () { ABA = 'contatos'; } } : null; },
+    function (c) { var x = c.aberto; return x ? { t: nomeIm(x.im) + ' foi aberto ' + x.ab + ' vezes e ninguém chamou.', s: 'Revise as fotos e o preço.', b: 'Abrir imóvel', go: function () { abre88(x.im); } } : null; },
+    function (c) { var im = c.novo; return im ? { t: nomeIm(im) + ' é novo no site.', s: 'Coloque no status do WhatsApp enquanto é novidade.', b: 'Enviar', icone: true, href: lhs('Novidade no meu site: ' + (im.nome || nomeIm(im)) + '\n' + siteUrl()) } : null; },
+    function (c) { var l = c.parado; if (!l) return null; var wa = String(l.wa || '').replace(/\D/g, ''); if (wa && wa.length <= 11) wa = '55' + wa; var d = Math.floor((Date.now() - l.t) / 864e5);
+      return { t: (l.nome || 'Um contato') + ' pediu visita há ' + d + ' dias e ainda não teve resposta.', s: 'Chame de novo.', b: wa ? 'Abrir conversa' : 'Ver contatos', icone: !!wa, href: wa ? 'https://wa.me/' + wa : '', go: function () { ABA = 'contatos'; } }; },
+    function (c) { var x = c.incompleto; return x ? { t: nomeIm(x.im) + ' está ' + x.falta + '.', s: 'Complete para ficar mais fácil de mostrar.', b: 'Completar', go: function () { abre88(x.im); } } : null; }
+  ];
+  function contexto88(L, A) {
+    var agora = Date.now(), lim = new Date(agora - DICA_DIAS * 864e5).toISOString().slice(0, 10), c = { novos: 0 }, ims = lista();
+    c.novos = (EST.d.leads || []).filter(function (l) { return (l.sit || 'novo') === 'novo'; }).length;
+    var ab = {}; (ABERT || []).forEach(function (a) { if (a.id && a.dia >= lim) ab[a.id] = (ab[a.id] || 0) + a.n; });
+    var ct = {}; (EST.d.leads || []).forEach(function (l) { if (l.id && l.t >= agora - DICA_DIAS * 864e5) ct[l.id] = 1; });
+    (EST.d.chamadas || []).forEach(function (h) { if (h.id && h.t >= agora - DICA_DIAS * 864e5) ct[h.id] = 1; });
+    ims.forEach(function (im) { var n = ab[im.id] || 0; if (n >= DICA_ABERT_MIN && !ct[im.id] && (!c.aberto || n > c.aberto.ab)) c.aberto = { im: im, ab: n }; });
+    ims.forEach(function (im) { var d = idadeDias(im); if (im.pub && d != null && d <= 7 && (c.novo == null || d < idadeDias(c.novo))) c.novo = im; });
+    (EST.d.leads || []).forEach(function (l) { if ((l.sit || 'novo') === 'novo' && (l.pedido || (l.via || []).indexOf('visita') >= 0) && l.t && l.t <= agora - 7 * 864e5 && (!c.parado || l.t < c.parado.t)) c.parado = l; });
+    ims.forEach(function (im) { if (c.incompleto) return; var f = []; if (!(im.fotos || []).length) f.push('sem fotos'); if (!im.preco) f.push('sem preço'); if (!(im.loc && im.loc.ll)) f.push('sem mapa'); if (f.length) c.incompleto = { im: im, falta: f.join(' e ').replace(/ e ([^e]*) e /, ', $1 e ') }; });
+    c.nImoveis = ims.length;
+    return c;
+  }
+  function dicaAgora88() {
+    if (!srv()) return { idx: -2, t: 'Adicione imóveis.', s: 'Exemplo: aqui aparece uma dica por vez, de acordo com os números do seu site.', b: '+ Novo imóvel', go: function () { ABA = 'imoveis'; TELA = 'lista'; }, exemplo: true };
+    var c = contexto88(), ult = parseInt(lsGet('tlh_dica_ult'), 10); if (isNaN(ult)) ult = -1;
+    if (!c.nImoveis) return { idx: -2, t: 'Adicione imóveis.', s: 'Sem imóveis o site não tem o que mostrar.', b: '+ Novo imóvel', go: function () { ABA = 'imoveis'; TELA = 'lista'; } };
+    for (var i = 1; i <= DICAS.length; i++) { var k = (ult + i + DICAS.length) % DICAS.length, d = DICAS[k](c); if (d) { d.idx = k; return d; } }
+    return { idx: -1, t: 'Tudo em dia por aqui.', s: 'Envie o site para mais uma pessoa.', b: 'Enviar site', icone: true, href: lhs('Olá! Dê uma olhada nos imóveis do meu site:\n' + siteUrl()) };
+  }
+  function htmlDica88(d) {
+    var bt = d.href ? '<a class="btn" data-dica-a href="' + esc(d.href) + '" target="_blank" rel="noopener">' + (d.icone ? ICO_WA : '') + esc(d.b) + '</a>' : '<button class="btn" data-dica-go>' + esc(d.b) + '</button>';
+    return '<div class="dica1"><span class="dk">' + (d.exemplo ? 'Exemplo de dica' : 'Dica de hoje') + '</span><b>' + esc(d.t) + '</b><span class="ds">' + esc(d.s) + '</span><div class="dr">' + bt + (d.idx >= 0 ? '<button class="lk" data-dica-ok>Já fiz</button>' : '') + '</div></div>';
+  }
   function telaDesempenho() {
     carregaAberturas();
-    var L = (EST.d.leads || []).filter(function (l) { return noPeriodo(l.t); }), C = (EST.d.chamadas || []).filter(function (c) { return noPeriodo(c.t); });
+    var L = !srv() ? [] : (EST.d.leads || []).filter(function (l) { return noPeriodo(l.t); }), C = !srv() ? [] : (EST.d.chamadas || []).filter(function (c) { return noPeriodo(c.t); });   /* R88: amostra = exemplo zerado */
     var lim = PERIODO ? new Date(Date.now() - PERIODO * 864e5).toISOString().slice(0, 10) : '';
     var A = (ABERT || []).filter(function (a) { return !lim || a.dia >= lim; });
     var site = A.filter(function (a) { return !a.id; }).reduce(function (s, a) { return s + a.n; }, 0);
@@ -785,14 +855,15 @@ Object.assign(window.ICO14, {
     A.forEach(function (a) { if (a.id && porIm[a.id]) porIm[a.id].ab += a.n; });
     L.forEach(function (l) { if (l.id && porIm[l.id]) porIm[l.id].ct++; });
     C.forEach(function (c) { if (c.id && porIm[c.id]) porIm[c.id].wa++; });
+    var dica = DICA88 = dicaAgora88();
     var linhas = Object.keys(porIm).map(function (k) { return porIm[k]; }).filter(function (x) { return x.ab + x.ct + x.wa; }).sort(function (a, b) { return (b.ab + b.ct + b.wa) - (a.ab + a.ct + a.wa); });
     var max = Math.max(1, Math.max.apply(0, linhas.map(function (x) { return x.ab; }).concat([1])));
     var vias = {}; L.forEach(function (l) { (l.via || []).forEach(function (v) { vias[v] = (vias[v] || 0) + 1; }); });
     var vk = Object.keys(vias).sort(function (a, b) { return vias[b] - vias[a]; }), vmax = Math.max(1, vk.length ? vias[vk[0]] : 1);
     function kp(n, t) { return '<div class="kp"><b>' + n + '</b><span>' + t + '</span></div>'; }
-    return '<div class="wrap"><h1>Desempenho</h1><div class="seg">' + [[7, '7 dias'], [30, '30 dias'], [0, 'Tudo']].map(function (p) { return '<button data-pdes="' + p[0] + '" aria-selected="' + (PERIODO === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div>' +
+    return '<div class="wrap"><h1>Desempenho</h1><a class="btn enviar" href="' + esc(lhs('Olá! Dê uma olhada nos imóveis do meu site:\n' + siteUrl())) + '" target="_blank" rel="noopener">' + ICO_WA + 'Enviar site</a>' + htmlDica88(dica) + '<div class="seg">' + [[7, '7 dias'], [30, '30 dias'], [0, 'Tudo']].map(function (p) { return '<button data-pdes="' + p[0] + '" aria-selected="' + (PERIODO === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div>' +
       '<div class="kps">' + kp(srv() ? (ABERT ? site : '…') : '—', 'aberturas do site') + kp(vis, 'pedidos de visita') + kp(C.length, 'toques no WhatsApp') + kp(L.length - vend, 'contatos novos') + '</div>' +
-      (vend ? '<div class="dica">' + vend + ' ' + (vend === 1 ? 'pessoa quer' : 'pessoas querem') + ' anunciar com você (Contatos › Querem anunciar).</div>' : '') +
+      (vend && srv() ? '<div class="dica">' + vend + ' ' + (vend === 1 ? 'pessoa quer' : 'pessoas querem') + ' anunciar com você (Contatos › Querem anunciar).</div>' : '') +
       '<div class="sec"><div class="t">Por imóvel</div>' + (linhas.length ? linhas.map(function (x) {
         return '<div class="ds-l"><span class="ds-n">' + esc((x.im.cod ? x.im.cod + ' · ' : '') + (x.im.nome || resumo(x.im) || 'Imóvel')) + '</span><span class="ds-b"><i style="width:' + Math.round(x.ab / max * 100) + '%"></i></span><span class="ds-v">' + x.ab + ' aberturas · ' + x.ct + ' contatos · ' + x.wa + ' WhatsApp</span></div>';
       }).join('') : '<div class="dica" style="margin:0">Ainda sem números neste período.</div>') + '</div>' +
@@ -904,6 +975,10 @@ Object.assign(window.ICO14, {
     var rc = TEL.querySelector('[data-recarga]'); if (rc) rc.onclick = function () { var f = TEL.querySelector('iframe'); if (f) f.src = f.src; };
     if (ABA === 'perfil') ligaPerfil();
     if (ABA === 'contatos') ligaContatos();
+    function fezDica() { if (DICA88 && DICA88.idx >= 0) lsSet('tlh_dica_ult', String(DICA88.idx)); }
+    var dg = TEL.querySelector('[data-dica-go]'); if (dg) dg.onclick = function () { fezDica(); if (DICA88 && DICA88.go) DICA88.go(); render(); };
+    var dk = TEL.querySelector('[data-dica-ok]'); if (dk) dk.onclick = function () { fezDica(); render(); };
+    var da = TEL.querySelector('[data-dica-a]'); if (da) da.addEventListener('click', function () { fezDica(); setTimeout(function () { if (ABA === 'desempenho' && TELA === 'lista') render(); }, 400); });
     TEL.querySelectorAll('[data-pdes]').forEach(function (b) { b.onclick = function () { PERIODO = +b.dataset.pdes; render(); }; });
   }
 

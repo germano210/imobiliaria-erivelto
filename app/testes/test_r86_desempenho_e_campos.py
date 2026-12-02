@@ -60,3 +60,20 @@ def test_r86k_foto_livre_tem_que_ser_booleano():
     ruim = dict(base, fotos=[{"s": "midia/a.webp", "l": "sim"}])
     assert A.campo_errado(ruim) == "fotos"
     assert A.campo_errado(ok) != "fotos"
+
+
+def test_r88_painel_comeca_em_desempenho_com_dica_unica_e_itens_com_quantidade():
+    """R88 (John 01/12): Desempenho é a aba inicial e a primeira da barra; uma dica por vez em ciclo (só site no ar);
+    botão Enviar site; "O que o imóvel tem" com quantidade e observação por unidade, resumida no site."""
+    import pathlib, re
+    raiz = pathlib.Path(__file__).resolve().parents[2] / "site"
+    c = (raiz / "painel" / "c.js").read_text(encoding="utf-8")
+    assert "var DICA88 = null, ABA = 'desempenho'" in c
+    nav = c[c.index("function tabs()"):c.index("function telaLista()")]
+    assert nav.index("b('desempenho'") < nav.index("b('imoveis'") < nav.index("b('contatos'") < nav.index("b('site'")
+    assert "if (!srv()) return { idx: -2, t: 'Adicione imóveis.'" in c            # amostra = exemplo zerado
+    assert "Responda ainda hoje." in c and "quem responde no mesmo dia" not in c      # frase da dica 1 sem afirmação sem fonte
+    assert "(ult + i + DICAS.length) % DICAS.length" in c                             # ciclo: depois da 5ª volta a 1ª
+    assert "Enviar site" in c and "wa.me/?text=" in c
+    p = (raiz / "ponte.js").read_text(encoding="utf-8")
+    assert "juntaObs88" in p and "q + ' ' + plural86(r.n).toLowerCase()" in p

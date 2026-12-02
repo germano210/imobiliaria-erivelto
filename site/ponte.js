@@ -429,7 +429,20 @@
     });
     return L;
   }
-  function itens86(a) { if (!Array.isArray(a.ot)) return deInfos86(a, false); return (a.ot).filter(function (r) { return r && r.n; }).map(function (r) { return { k: r.k, n: r.n, o: r.o || '' }; }); }
+  // R88 (John 01/12): item com quantidade e uma observação por unidade → "2 ar-condicionados" + "quarto do casal e sala"
+  function juntaObs88(os) {
+    var v = os.map(function (x) { return String(x || '').trim(); }).filter(Boolean), u = v.filter(function (x, i) { return v.indexOf(x) === i; });
+    return u.length > 1 ? u.slice(0, -1).join(', ') + ' e ' + u[u.length - 1] : (u[0] || '');
+  }
+  function itens86(a) {
+    if (!Array.isArray(a.ot)) return deInfos86(a, false);
+    return (a.ot).filter(function (r) { return r && r.n; }).map(function (r) {
+      var q = Math.max(1, Math.min(12, Math.round(+r.q) || 1));
+      if (q < 2) return { k: r.k, n: r.n, o: r.o || '' };
+      var n = q + ' ' + plural86(r.n).toLowerCase();
+      return { k: r.k, n: n.charAt(0).toUpperCase() + n.slice(1), o: Array.isArray(r.os) ? juntaObs88(r.os) : (r.o || '') };
+    });
+  }
   var vit0 = P.vitrine;
   function rotulo86(o) {   // "3 (1 suíte)" → "3 quartos (1 suíte)"; "1" → "1 banheiro"
     if (!o || typeof o.t !== 'string') return o;
