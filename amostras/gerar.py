@@ -62,6 +62,22 @@ def troca_imoveis(s, c):
     return s, 1
 
 
+def icones(out, c):
+    """Favicon e ícone do celular com a logo do PRÓPRIO cliente (nunca a do Erivelto)."""
+    from PIL import Image
+    fundo = c.get("cor", "#003641")
+    logo = Image.open(out / "lg" / "logo.webp").convert("RGBA")
+    def quadro(n):
+        im = Image.new("RGBA", (n, n), fundo)
+        k = int(n * 0.78)
+        l = logo.copy(); l.thumbnail((k, k), Image.LANCZOS)
+        im.paste(l, ((n - l.width) // 2, (n - l.height) // 2), l)
+        return im
+    quadro(192).save(out / "favicon-192.png")
+    quadro(180).convert("RGB").save(out / "apple-touch-icon.png")
+    quadro(64).save(out / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+
+
 def main(cfg_path):
     cfg_path = pathlib.Path(cfg_path).resolve()
     c = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -76,6 +92,7 @@ def main(cfg_path):
         shutil.copy2(f, out / "casa" / f.name)
     for nome, src in c["logo"].items():   # logo_full, logo (marca), es (marca), ring/q* (vazios)
         shutil.copy2(base / src, out / "lg" / nome)
+    icones(out, c)
     lista = trocas(c)
     rel = {}
     for p in out.rglob("*"):
