@@ -77,3 +77,20 @@ def test_r88_painel_comeca_em_desempenho_com_dica_unica_e_itens_com_quantidade()
     assert "Enviar site" in c and "wa.me/?text=" in c
     p = (raiz / "ponte.js").read_text(encoding="utf-8")
     assert "juntaObs88" in p and "q + ' ' + plural86(r.n).toLowerCase()" in p
+
+
+def test_r88b_botao_enviar_na_altura_do_polegar_dicas_sem_imovel_novo_e_favicon_do_erivelto():
+    """R88b (John 02/12): Enviar site colado embaixo; dicas abaixo dos 4 números; sem a dica de imóvel novo; favicon = logo do Erivelto."""
+    import pathlib
+    raiz = pathlib.Path(__file__).resolve().parents[2] / "site"
+    c = (raiz / "painel" / "c.js").read_text(encoding="utf-8")
+    tela = c[c.index("function telaDesempenho()"):c.index("function fnPadrao()")]
+    assert tela.index("htmlDica88(dica)") > tela.index("contatos novos")          # dica abaixo dos números
+    assert tela.index('class="btn enviar"') > tela.index("htmlDica88(dica)")        # botão por último (embaixo)
+    assert "var im = c.novo;" not in c and "idadeDias" not in c                                # dica 3 fora
+    css = (raiz / "painel" / "c.css").read_text(encoding="utf-8")
+    assert "position:sticky;bottom:12px" in css
+    for f in ("index.html", "painel/index.html"):
+        assert 'rel="icon" href="favicon.ico"' in (raiz / f).read_text(encoding="utf-8")
+    assert (raiz / "favicon-192.png").stat().st_size > 1000
+    assert "nl12" in (raiz / "ponte.css").read_text(encoding="utf-8")                # perto em blocos (A)

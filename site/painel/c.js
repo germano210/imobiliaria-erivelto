@@ -806,7 +806,6 @@ Object.assign(window.ICO14, {
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function siteUrl() { return location.origin + location.pathname.replace(/\/painel(\/index\.html)?\/?$/, '/'); }
-  function idadeDias(im) { var m = /^im([0-9a-z]+)$/.exec(im.id || ''), t = m ? parseInt(m[1], 36) : 0; return t > 1.4e12 && t < Date.now() + 864e5 ? (Date.now() - t) / 864e5 : null; }
   function nomeIm(im) { return (im.cod ? im.cod : '') || im.nome || 'O imóvel'; }
   function abre88(im) { ATUAL = im; ler(ATUAL); NOVO = false; TELA = 'cartao'; ABA = 'imoveis'; }
   function lhs(texto) { return 'https://wa.me/?text=' + encodeURIComponent(texto); }
@@ -814,7 +813,6 @@ Object.assign(window.ICO14, {
   var DICAS = [
     function (c) { return c.novos ? { t: c.novos + (c.novos === 1 ? ' contato ainda sem resposta.' : ' contatos ainda sem resposta.'), s: 'Responda ainda hoje.', b: 'Ver contatos', go: function () { ABA = 'contatos'; } } : null; },
     function (c) { var x = c.aberto; return x ? { t: nomeIm(x.im) + ' foi aberto ' + x.ab + ' vezes e ninguém chamou.', s: 'Revise as fotos e o preço.', b: 'Abrir imóvel', go: function () { abre88(x.im); } } : null; },
-    function (c) { var im = c.novo; return im ? { t: nomeIm(im) + ' é novo no site.', s: 'Coloque no status do WhatsApp enquanto é novidade.', b: 'Enviar', icone: true, href: lhs('Novidade no meu site: ' + (im.nome || nomeIm(im)) + '\n' + siteUrl()) } : null; },
     function (c) { var l = c.parado; if (!l) return null; var wa = String(l.wa || '').replace(/\D/g, ''); if (wa && wa.length <= 11) wa = '55' + wa; var d = Math.floor((Date.now() - l.t) / 864e5);
       return { t: (l.nome || 'Um contato') + ' pediu visita há ' + d + ' dias e ainda não teve resposta.', s: 'Chame de novo.', b: wa ? 'Abrir conversa' : 'Ver contatos', icone: !!wa, href: wa ? 'https://wa.me/' + wa : '', go: function () { ABA = 'contatos'; } }; },
     function (c) { var x = c.incompleto; return x ? { t: nomeIm(x.im) + ' está ' + x.falta + '.', s: 'Complete para ficar mais fácil de mostrar.', b: 'Completar', go: function () { abre88(x.im); } } : null; }
@@ -826,7 +824,6 @@ Object.assign(window.ICO14, {
     var ct = {}; (EST.d.leads || []).forEach(function (l) { if (l.id && l.t >= agora - DICA_DIAS * 864e5) ct[l.id] = 1; });
     (EST.d.chamadas || []).forEach(function (h) { if (h.id && h.t >= agora - DICA_DIAS * 864e5) ct[h.id] = 1; });
     ims.forEach(function (im) { var n = ab[im.id] || 0; if (n >= DICA_ABERT_MIN && !ct[im.id] && (!c.aberto || n > c.aberto.ab)) c.aberto = { im: im, ab: n }; });
-    ims.forEach(function (im) { var d = idadeDias(im); if (im.pub && d != null && d <= 7 && (c.novo == null || d < idadeDias(c.novo))) c.novo = im; });
     (EST.d.leads || []).forEach(function (l) { if ((l.sit || 'novo') === 'novo' && (l.pedido || (l.via || []).indexOf('visita') >= 0) && l.t && l.t <= agora - 7 * 864e5 && (!c.parado || l.t < c.parado.t)) c.parado = l; });
     ims.forEach(function (im) { if (c.incompleto) return; var f = []; if (!(im.fotos || []).length) f.push('sem fotos'); if (!im.preco) f.push('sem preço'); if (!(im.loc && im.loc.ll)) f.push('sem mapa'); if (f.length) c.incompleto = { im: im, falta: f.join(' e ').replace(/ e ([^e]*) e /, ', $1 e ') }; });
     c.nImoveis = ims.length;
@@ -861,14 +858,15 @@ Object.assign(window.ICO14, {
     var vias = {}; L.forEach(function (l) { (l.via || []).forEach(function (v) { vias[v] = (vias[v] || 0) + 1; }); });
     var vk = Object.keys(vias).sort(function (a, b) { return vias[b] - vias[a]; }), vmax = Math.max(1, vk.length ? vias[vk[0]] : 1);
     function kp(n, t) { return '<div class="kp"><b>' + n + '</b><span>' + t + '</span></div>'; }
-    return '<div class="wrap"><h1>Desempenho</h1><a class="btn enviar" href="' + esc(lhs('Olá! Dê uma olhada nos imóveis do meu site:\n' + siteUrl())) + '" target="_blank" rel="noopener">' + ICO_WA + 'Enviar site</a>' + htmlDica88(dica) + '<div class="seg">' + [[7, '7 dias'], [30, '30 dias'], [0, 'Tudo']].map(function (p) { return '<button data-pdes="' + p[0] + '" aria-selected="' + (PERIODO === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="kps">' + kp(srv() ? (ABERT ? site : '…') : '—', 'aberturas do site') + kp(vis, 'pedidos de visita') + kp(C.length, 'toques no WhatsApp') + kp(L.length - vend, 'contatos novos') + '</div>' +
+    return '<div class="wrap des"><h1>Desempenho</h1><div class="seg">' + [[7, '7 dias'], [30, '30 dias'], [0, 'Tudo']].map(function (p) { return '<button data-pdes="' + p[0] + '" aria-selected="' + (PERIODO === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="kps">' + kp(srv() ? (ABERT ? site : '…') : '—', 'aberturas do site') + kp(vis, 'pedidos de visita') + kp(C.length, 'toques no WhatsApp') + kp(L.length - vend, 'contatos novos') + '</div>' + htmlDica88(dica) +
       (vend && srv() ? '<div class="dica">' + vend + ' ' + (vend === 1 ? 'pessoa quer' : 'pessoas querem') + ' anunciar com você (Contatos › Querem anunciar).</div>' : '') +
       '<div class="sec"><div class="t">Por imóvel</div>' + (linhas.length ? linhas.map(function (x) {
         return '<div class="ds-l"><span class="ds-n">' + esc((x.im.cod ? x.im.cod + ' · ' : '') + (x.im.nome || resumo(x.im) || 'Imóvel')) + '</span><span class="ds-b"><i style="width:' + Math.round(x.ab / max * 100) + '%"></i></span><span class="ds-v">' + x.ab + ' aberturas · ' + x.ct + ' contatos · ' + x.wa + ' WhatsApp</span></div>';
       }).join('') : '<div class="dica" style="margin:0">Ainda sem números neste período.</div>') + '</div>' +
       (vk.length ? '<div class="sec"><div class="t">Como chegaram</div>' + vk.map(function (v) { return '<div class="ds-l"><span class="ds-n">' + esc(VIA_L[v] || v) + '</span><span class="ds-b"><i style="width:' + Math.round(vias[v] / vmax * 100) + '%"></i></span><span class="ds-v">' + vias[v] + '</span></div>'; }).join('') + '</div>' : '') +
-      '<div class="dica">' + (srv() ? 'As aberturas são só contadas por dia e por imóvel: não guardam quem abriu (sem cookie).' : 'Prévia: as aberturas só são contadas com o servidor.') + '</div></div>';
+      '<div class="dica">' + (srv() ? 'As aberturas são só contadas por dia e por imóvel: não guardam quem abriu (sem cookie).' : 'Prévia: as aberturas só são contadas com o servidor.') + '</div>' +
+      '<a class="btn enviar" href="' + esc(lhs('Olá! Dê uma olhada nos imóveis do meu site:\n' + siteUrl())) + '" target="_blank" rel="noopener">' + ICO_WA + 'Enviar site</a></div>';
   }
   function fnPadrao() { var L = lista(); for (var i = 0; i < L.length; i++) if (L[i].fn) return L[i].fn; return { ent: 20, prazos: [240, 360], tab: 'ambas', bancos: [] }; }
   function telaPerfil() {
